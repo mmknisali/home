@@ -5,6 +5,11 @@
 }:
 let
   cfg = config.howard.dpiBypass;
+  tunnelGroup = "cloudflared-tunnel";
+  tunnelUnits = [
+    "cloudflared-staging"
+    "cloudflared-production"
+  ];
   # mangle POSTROUTING runs before nat POSTROUTING (including ts-postrouting).
   # Both local and forwarded packets have a routed WAN egress here, pre-SNAT.
   jump = "POSTROUTING -o enp2s0 -p tcp -m multiport --dports 80,443 -j howard-dpi";
@@ -68,9 +73,45 @@ in
         message = "Howard's Docker/fail2ban and DPI rules require the iptables firewall.";
       }
       {
-        assertion = !cfg.enable || !(config.users.users ? playit);
-        message = "A static playit user needs an explicit owner exemption in the DPI rules.";
+        assertion =
+          !config.services.playit.enable || !config.systemd.services.playit.serviceConfig.DynamicUser;
+        message = "Playit must run as the static playit user that the DPI rules exempt.";
       }
+    ]
+    ++ map (unit: {
+      assertion = builtins.elem tunnelGroup (
+        config.systemd.services.${unit}.serviceConfig.SupplementaryGroups or [ ]
+      );
+      message = "${unit} must carry the ${tunnelGroup} group that the DPI rules exempt.";
+    }) tunnelUnits;
+
+    # Tunnel units keep User=ali/Group=users, so their files stay ali's; the
+    # extra group only marks their sockets. systemd sets supplementary groups
+    # before it enters the PrivateUsers=true namespace, and xt_owner compares the
+    # socket's host (init-namespace) gids, so the match is unaffected by it.
+    # Playit gets a static account instead of DynamicUser; systemd moves the
+    # existing /var/log/private/playit back to /var/log/playit and chowns it.
+    users.groups = {
+      cloudflared-tunnel = { };
+      playit = lib.mkIf config.services.playit.enable { };
+    };
+    users.users = lib.mkIf config.services.playit.enable {
+      playit = {
+        isSystemUser = true;
+        group = "playit";
+      };
+    };
+    systemd.services = lib.mkMerge [
+      (lib.genAttrs tunnelUnits (_: {
+        serviceConfig.SupplementaryGroups = [ tunnelGroup ];
+      }))
+      (lib.mkIf config.services.playit.enable {
+        playit.serviceConfig = {
+          DynamicUser = lib.mkForce false;
+          User = "playit";
+          Group = "playit";
+        };
+      })
     ];
 
     # connbytes needs accounting enabled before connections are created.
@@ -88,12 +129,15 @@ in
             # nfqws default mark (verified in desync.h) and tailscaled sockets.
             "$tool" -w -t mangle -A howard-dpi -m mark --mark 0x40000000/0x40000000 -j RETURN
             "$tool" -w -t mangle -A howard-dpi -m mark --mark 0x80000/0xff0000 -j RETURN
-            # Cloudflared runs as ali. This also exempts Ali's other local
-            # sockets; owner matches never exempt forwarded exit-client traffic.
-            "$tool" -w -t mangle -A howard-dpi -m owner --uid-owner ali -j RETURN
-            # Playit uses DynamicUser. Exempt systemd's whole dynamic UID range,
-            # avoiding a cgroup path that does not exist at early firewall start.
-            "$tool" -w -t mangle -A howard-dpi -m owner --uid-owner 61184-65519 -j RETURN
+            # Only the two cloudflared tunnel units carry this supplementary
+            # group (they still run as ali). Owner matches never exempt
+            # forwarded exit-client traffic, which has no local socket.
+            "$tool" -w -t mangle -A howard-dpi -m owner --gid-owner ${tunnelGroup} --suppl-groups -j RETURN
+            ${lib.optionalString config.services.playit.enable ''
+              # Playit runs as a static user (below), so only playitd is exempt;
+              # a dynamic-UID range would also exempt dnscrypt-proxy and others.
+              "$tool" -w -t mangle -A howard-dpi -m owner --uid-owner playit -j RETURN
+            ''}
             # Do not queue replies to inbound connections (SSH included).
             "$tool" -w -t mangle -A howard-dpi -m conntrack ! --ctdir ORIGINAL -j RETURN
             "$tool" -w -t mangle -A howard-dpi -m connbytes --connbytes-dir=original --connbytes-mode=packets --connbytes 1:6 -j NFQUEUE --queue-num ${toString config.services.zapret.qnum} --queue-bypass

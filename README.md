@@ -75,15 +75,17 @@ conntrack original-direction accounting is retained through NAT. Fake-packet
 mark `0x40000000` and tailscaled bypass mark `0x80000/0xff0000` return immediately.
 Inbound replies, SSH port 22, all UDP (including WireGuard 41641 and Playit UDP),
 and cloudflared's HTTP/2 TCP or QUIC UDP 7844 are outside the queued traffic.
-Cloudflared also has an owner exemption for `ali`, which intentionally exempts
-all other Ali-owned local sockets from DPI processing. Playit uses `DynamicUser`;
-systemd's entire dynamic UID range 61184-65519 is owner-exempt, including arbitrary
-Playit HTTPS traffic. This also exempts other dynamically allocated services.
-Forwarded packets have no local socket owner, so neither exemption skips clients.
-No runtime cgroup lookup is needed before services start. If an unmanaged static
-`playit` account exists outside that range, add its UID exemption before applying;
-declaratively adding one is blocked by an assertion. This is a live-account audit
-requirement, not an excuse to change existing users. Queue bypass fails open if no
+Only the `cloudflared-staging` and `cloudflared-production` units are owner-exempt:
+they still run as `ali` (files stay Ali's) but carry the supplementary group
+`cloudflared-tunnel`, matched with `--gid-owner cloudflared-tunnel --suppl-groups`.
+Ali's other sockets (GitHub runner jobs, rootless Docker, shells) are queued as
+normal. A cloudflared started by hand outside those units is not exempt. Playit
+runs as a static `playit` system user instead of `DynamicUser`, and only
+`--uid-owner playit` is exempt; dynamic-UID services such as dnscrypt-proxy are
+queued as normal. Forwarded packets have no local socket owner, so neither
+exemption skips clients. No runtime cgroup lookup is needed before services start.
+Assertions keep both units on the exemption, and the `howard-generated` check fails
+if the old `--uid-owner ali` or dynamic-UID-range rules return. Queue bypass fails open if no
 listener is present, but cannot guarantee safety if nfqws hangs. Exact legacy
 unrestricted rules are removed on start/reload; unrelated firewall chains remain.
 
