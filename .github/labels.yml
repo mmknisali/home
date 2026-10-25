@@ -1,0 +1,71 @@
+status/duplicate:
+  description: "This issue or pull request already exists"
+  color: "cfd3d7"
+
+status/invalid:
+  description: "This doesn't seem right"
+  color: "e4e669"
+
+status/policy-violation:
+  description: "PR violates repository policies or guidelines"
+  color: "d73a4a"
+
+type/bug:
+  description: "Something isn't working"
+  color: "d73a4a"
+
+type/documentation:
+  description: "Improvements or additions to documentation"
+  color: "0075ca"
+
+type/enhancement:
+  description: "New feature or request"
+  color: "a2eeef"
+
+type/question:
+  description: "Further information is requested"
+  color: "d876e3"
+
+wontfix:
+  description: "This will not be worked on"
+  color: "ffffff"
+
+type/cleanup:
+  description: "Code cleanup, removing dead code, or organization"
+  color: "BFD4F2"
+
+type/refactor:
+  description: "Code refactoring without changing functionality"
+  color: "FBCA04"
+
+type/regression:
+  description: "Bug that broke previously working feature"
+  color: "006B75"
+
+type/performance:
+  description: "Performance optimizations or improvements"
+  color: "F9D0C4"
+
+type/security:
+  description: "Security vulnerabilities or fixes"
+  color: "FEF2C0"
+
+type/audit:
+  description: "Audit logs, compliance, or tracking"
+  color: "BFDADC"
+
+priority/low:
+  description: "Low priority issues"
+  color: "ededed"
+
+type/upgrade:
+  description: "Upgrading dependencies, frameworks, or infrastructure"
+  color: "F9D0C4"
+
+type/qa:
+  description: "Quality assurance, testing, or validation"
+  color: "BFDADC"
+
+type/test:
+  description: "Testing-related changes or fixes"
+  color: "C2E0C6"

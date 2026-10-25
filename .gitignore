@@ -1,0 +1,34 @@
+# Nix build results
+result
+result-*
+
+# Backup files
+*.backup
+
+# Nix direnv
+.direnv/
+
+# Opencode
+.opencode/
+
+# Temporary files
+*.tmp
+*.swp
+*~
+__pycache__/
+*.pyc
+
+# IDE
+.vscode/
+.idea/
+/hardware-configuration.nix
+
+# Local secrets (password hashes, etc.)
+/secrets.nix
+
+# Tooling artifacts
+/repomix-output.xml
+
+# OS files
+.DS_Store
+Thumbs.db

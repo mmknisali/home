@@ -1,0 +1,49 @@
+//* ----------- 💫 https://github.com/JaKooLit 💫 -------- */
+//* ............................................*/
+//* .............CUSTOM - Better Visibility.......................*/
+//* ............................................*/
+
+{
+"include": [
+  "$HOME/.config/waybar/Modules",
+  "$HOME/.config/waybar/ModulesWorkspaces",
+  "$HOME/.config/waybar/ModulesCustom",
+  "$HOME/.config/waybar/ModulesGroups",
+  "$HOME/.config/waybar/UserModules",
+  ],
+"layer": "top",
+"exclusive": true,
+"passthrough": false,
+"position": "top",
+"spacing": 5,
+"fixed-center": true,
+"ipc": true,
+"margin-left": 8,
+"margin-right": 8,
+"margin-top": 4,
+	
+"modules-left": [
+	"hyprland/workspaces",
+	"custom/separator#dot-line",
+	"mpris",
+	"custom/separator#dot-line",
+	"tray"
+	],
+  
+"modules-center": ["clock"],
+	
+"modules-right": [
+	"network",
+	"custom/separator#dot-line",
+	"group/motherboard",
+	"custom/separator#dot-line",
+	"group/audio",
+	"custom/separator#dot-line",
+	"group/laptop",
+	"custom/separator#dot-line",
+	"bluetooth",
+	"custom/separator#dot-line",
+	"group/settings"
+	],
+   
+}

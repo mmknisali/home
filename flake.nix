@@ -1,0 +1,169 @@
+{
+  description = "Clara laptop and Howard server";
+
+  nixConfig = {
+    extra-substituters = ["https://playit-nixos-module.cachix.org"];
+    extra-trusted-public-keys = ["playit-nixos-module.cachix.org-1:22hBXWXBbd/7o1cOnh+p0hpFUVk9lPdRLX3p5YSfRz4="];
+  };
+
+  inputs = {
+    nixpkgs-howard.url = "nixpkgs/nixpkgs-unstable";
+    lazyvim-howard.url = "github:pfassina/lazyvim-nix";
+    devenv.url = "github:cachix/devenv/9e5c17caf0ead1bb29d430d4c0a26a77bc5d374b";
+    playit-nixos-module.url = "github:pedorich-n/playit-nixos-module";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    home-manager = {
+      url = "github:nix-community/home-manager";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    lazyvim = {
+      url = "github:pfassina/lazyvim-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    zen-browser = {
+      url = "github:0xc000022070/zen-browser-flake";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.home-manager.follows = "home-manager";
+    };
+    rose-pine-hyprcursor = {
+      url = "github:ndom91/rose-pine-hyprcursor";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    pixie-sddm = {
+      url = "github:xCaptaiN09/pixie-sddm";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+  };
+
+  outputs = {
+    nixpkgs,
+    home-manager,
+    ...
+  } @ inputs: let
+    system = "x86_64-linux";
+    username = "ali";
+    hostName = "Clara";
+    pkgs = nixpkgs.legacyPackages.${system};
+    inherit (nixpkgs) lib;
+
+    # Keep path contexts when putting files into build scripts. `path:.`
+    # includes local/ignored hardware configuration; Git flakes do not.
+    nixFiles =
+      [./hosts/clara/configuration.nix ./flake.nix ./hosts/clara/home.nix ./hosts/clara/system-packages.nix]
+      ++ lib.filesystem.listFilesRecursive ./modules
+      ++ lib.filesystem.listFilesRecursive ./hosts/clara/modules;
+    nixArgs = lib.escapeShellArgs (map (file: "${file}") nixFiles);
+    bashFiles = ''${./hosts/clara/config/hypr}/scripts/*.sh ${./hosts/clara/config/hypr}/UserScripts/*.sh ${./hosts/clara/config/hyprlock}/scripts/*.sh'';
+    zshFiles = ''${./hosts/clara/scripts}/cliphist.sh ${./hosts/clara/scripts}/zen-*'';
+    waybarFiles = ''${./hosts/clara/config/waybar}/config ${./hosts/clara/config/waybar}/Modules* ${./hosts/clara/config/waybar}/UserModules ${./hosts/clara/config/waybar}/configs/*'';
+  in {
+    nixosConfigurations.clara = nixpkgs.lib.nixosSystem {
+      inherit system;
+      modules = [
+        ./hosts/clara/configuration.nix
+        home-manager.nixosModules.home-manager
+        {
+          home-manager = {
+            useGlobalPkgs = true;
+            useUserPackages = true;
+            users.${username} = import ./hosts/clara/home.nix;
+            backupFileExtension = "backup";
+            extraSpecialArgs = {inherit inputs username;};
+          };
+        }
+      ];
+      specialArgs = {inherit inputs username hostName;};
+    };
+
+    nixosConfigurations.howard = inputs.nixpkgs-howard.lib.nixosSystem {
+      inherit system;
+      specialArgs.inputs =
+        inputs
+        // {
+          nixpkgs = inputs.nixpkgs-howard;
+          lazyvim = inputs.lazyvim-howard;
+        };
+      modules = [
+        ./hosts/howard
+        inputs.playit-nixos-module.nixosModules.default
+        home-manager.nixosModules.home-manager
+        ./hosts/howard/home-manager.nix
+        ./hosts/howard/exit-node.nix
+      ];
+    };
+
+    formatter.${system} = pkgs.alejandra;
+
+    checks.${system} = {
+      formatting = pkgs.runCommand "check-nix-formatting" {} ''
+        ${pkgs.alejandra}/bin/alejandra --check ${nixArgs}
+        touch "$out"
+      '';
+
+      shell-syntax = pkgs.runCommand "check-shell-syntax" {} ''
+        for file in ${bashFiles}; do
+          ${pkgs.bash}/bin/bash -n "$file"
+        done
+        for file in ${zshFiles}; do
+          ${pkgs.zsh}/bin/zsh -n "$file"
+        done
+        export PYTHONPYCACHEPREFIX="$TMPDIR/pycache"
+        ${pkgs.python3}/bin/python3 -m py_compile ${./hosts/clara/config/hypr}/UserScripts/*.py ${./hosts/clara/config/hypr}/scripts/*.py ${./hosts/clara/scripts}/*.py
+        DOTS_SCRIPT_ROOT=${./hosts/clara/scripts} DOTS_WAYBAR_ROOT=${./hosts/clara/config/waybar} \
+          ${pkgs.python3}/bin/python3 ${./hosts/clara/tests/test-scripts.py}
+        touch "$out"
+      '';
+
+      # Hyprland 0.56 embeds Lua 5.5, so the config has to be valid 5.5.
+      lua-syntax = pkgs.runCommand "check-hypr-lua-syntax" {} ''
+        for file in ${./hosts/clara/config/hypr}/*.lua; do
+          ${pkgs.lua5_5}/bin/luac -p "$file"
+        done
+        touch "$out"
+      '';
+
+      waybar-json = pkgs.runCommand "check-waybar-json" {} ''
+        ${pkgs.python3}/bin/python3 ${./hosts/clara/scripts/jsonc-check.py} ${waybarFiles}
+        touch "$out"
+      '';
+
+      rofi-rasi = pkgs.runCommand "check-rofi-rasi" {} ''
+        export HOME="$TMPDIR/rofi-home"
+        mkdir -p "$HOME/.config"
+        ln -s ${./hosts/clara/config/rofi} "$HOME/.config/rofi"
+        for file in ${./hosts/clara/config/rofi}/*.rasi ${./hosts/clara/config/rofi}/themes/*.rasi; do
+          if ! ${pkgs.rofi}/bin/rofi -no-config -theme "$file" -dump-theme > theme.out 2> theme.err; then
+            cat theme.err >&2
+            exit 1
+          fi
+          if grep -E 'Failed to parse|configuration failed|needs to be set' theme.err; then
+            echo "rofi failed to validate $file" >&2
+            exit 1
+          fi
+        done
+        DOTS_ROFI_BIN=${pkgs.rofi}/bin/rofi DOTS_ROFI_ROOT=${./hosts/clara/config/rofi} \
+          ${pkgs.python3}/bin/python3 ${./hosts/clara/tests/test-rofi.py}
+        touch "$out"
+      '';
+
+      statix = pkgs.runCommand "check-statix" {} ''
+        for file in ${nixArgs}; do
+          ${pkgs.statix}/bin/statix check --config ${./statix.toml} "$file"
+        done
+        touch "$out"
+      '';
+      deadnix = pkgs.runCommand "check-deadnix" {} ''
+        ${pkgs.deadnix}/bin/deadnix --fail ${nixArgs}
+        touch "$out"
+      '';
+      shellcheck = pkgs.runCommand "check-shellcheck" {} ''
+        ${pkgs.shellcheck}/bin/shellcheck ${bashFiles}
+        touch "$out"
+      '';
+      luacheck = pkgs.runCommand "check-luacheck" {} ''
+        ${pkgs.luaPackages.luacheck}/bin/luacheck --config ${./.luacheckrc} ${./hosts/clara/config/hypr}/*.lua
+        touch "$out"
+      '';
+    };
+  };
+}
