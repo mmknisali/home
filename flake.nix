@@ -126,11 +126,14 @@
               ${pkgs.zsh}/bin/zsh -n "$file"
             done
             ${pkgs.bash}/bin/bash -n ${firewallStart}
-            # Narrow DPI exemptions only: fail if the broad owner rules return.
-            grep -qF -- '--gid-owner cloudflared-tunnel --suppl-groups' ${firewallStart}
-            grep -qF -- '--uid-owner playit' ${firewallStart}
-            if grep -E -- '--uid-owner (ali|1000)([^0-9]|$)|--(uid|gid)-owner [0-9]+-[0-9]+|61184' ${firewallStart}; then
-              echo "broad DPI owner exemption is back in the firewall script" >&2
+            # Narrow DPI exemptions only: the howard-dpi owner rules must be exactly
+            # the cloudflared group and playit user, so the old --uid-owner ali and
+            # dynamic-UID-range rules (or any other owner exemption) fail the check.
+            grep -F -- '-A howard-dpi -m owner' ${firewallStart} > "$TMPDIR/owner-rules"
+            grep -qE -- '--gid-owner cloudflared-tunnel --suppl-groups -j RETURN$' "$TMPDIR/owner-rules"
+            grep -qE -- '--uid-owner playit -j RETURN$' "$TMPDIR/owner-rules"
+            if grep -vE -- '--gid-owner cloudflared-tunnel --suppl-groups -j RETURN$|--uid-owner playit -j RETURN$' "$TMPDIR/owner-rules"; then
+              echo "unexpected DPI owner exemption in the firewall script" >&2
               exit 1
             fi
             # Building the unit validates rendering without starting nfqws.
