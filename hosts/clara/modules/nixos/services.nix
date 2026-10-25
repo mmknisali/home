@@ -1,4 +1,4 @@
-{hostName, ...}: {
+{ hostName, ... }: {
   networking.hostName = hostName;
   networking.networkmanager.enable = true;
 
@@ -21,8 +21,14 @@
     settings = {
       ipv6_servers = false;
       require_dnssec = false;
-      bootstrap_resolvers = ["9.9.9.11:53" "1.1.1.1:53"];
-      listen_addresses = ["127.0.0.1:53" "[::1]:53"];
+      bootstrap_resolvers = [
+        "9.9.9.11:53"
+        "1.1.1.1:53"
+      ];
+      listen_addresses = [
+        "127.0.0.1:53"
+        "[::1]:53"
+      ];
       sources.public-resolvers = {
         urls = [
           "https://raw.githubusercontent.com/DNSCrypt/dnscrypt-resolvers/master/v3/public-resolvers.md"
@@ -35,5 +41,5 @@
   };
 
   services.openssh.enable = false;
-  imports = [../../../../modules/nixos/dpi-bypass.nix];
+  imports = [ ../../../../modules/shared/dpi-bypass.nix ];
 }

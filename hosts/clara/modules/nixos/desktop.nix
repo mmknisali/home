@@ -1,4 +1,4 @@
-{pkgs, ...}: {
+{ pkgs, ... }: {
   services.displayManager.sddm.enable = true;
   services.displayManager.sddm.wayland.enable = true;
   # The KDE/Qt6 build and theme dependencies avoid cursor/module errors.
@@ -54,7 +54,7 @@
   services.pipewire.wireplumber.extraConfig."99-hdmi-screens" = {
     "monitor.alsa.rules" = [
       {
-        matches = [{device.name = "~alsa_card.pci-0000_00_1f.3";}];
+        matches = [ { device.name = "~alsa_card.pci-0000_00_1f.3"; } ];
         actions.update-props = {
           "api.alsa.disable-jack-detection" = true;
         };
@@ -62,5 +62,5 @@
     ];
   };
 
-  security.pam.services.hyprlock = {};
+  security.pam.services.hyprlock = { };
 }

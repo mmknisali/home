@@ -14,17 +14,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: cachix/install-nix-action@v31
 
-      - name: Create evaluation hardware configuration
-        run: |
-          cat > hardware-configuration.nix <<'EOF'
-          { ... }: {
-            fileSystems."/" = { device = "none"; fsType = "tmpfs"; };
-            fileSystems."/boot" = { device = "none"; fsType = "tmpfs"; };
-          }
-          EOF
-
       - name: Run repository checks
-        run: nix flake check --print-build-logs "path:."
+        run: nix flake check --print-build-logs
 
       - name: Dry-build NixOS configuration
-        run: nix build --dry-run "path:.#nixosConfigurations.clara.config.system.build.toplevel"
+        run: |
+          nix build --dry-run .#nixosConfigurations.clara.config.system.build.toplevel
+          nix build --dry-run .#nixosConfigurations.howard.config.system.build.toplevel

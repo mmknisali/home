@@ -2,7 +2,8 @@
   config,
   lib,
   ...
-}: {
+}:
+{
   options = {
     hydeZsh = {
       enable = lib.mkEnableOption "Enable HyDE zsh configuration";

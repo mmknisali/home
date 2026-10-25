@@ -1,4 +1,4 @@
-{lib, ...}: {
+{ lib, ... }: {
   services.zapret = {
     enable = lib.mkDefault true;
     params = [

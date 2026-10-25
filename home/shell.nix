@@ -4,7 +4,8 @@
   pkgs,
   osConfig,
   ...
-}: {
+}:
+{
   programs.zsh = {
     enable = true;
     enableCompletion = true;
@@ -84,8 +85,17 @@
   };
 
   # Avoid changing Clara's package profile: these tools are already system-wide.
-  home.packages = builtins.filter (package: !(builtins.elem package osConfig.environment.systemPackages)) (with pkgs; [eza bat freshfetch]);
+  home.packages =
+    builtins.filter (package: !(builtins.elem package osConfig.environment.systemPackages))
+      (
+        with pkgs;
+        [
+          eza
+          bat
+          freshfetch
+        ]
+      );
   programs.direnv.enable = true;
   programs.starship.enable = true;
-  home.file.".config/starship.toml".source = ../../shared/starship.toml;
+  home.file.".config/starship.toml".source = ./starship.toml;
 }

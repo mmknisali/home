@@ -2,7 +2,8 @@
   inputs,
   pkgs,
   ...
-}: {
+}:
+{
   environment.systemPackages = with pkgs; [
     vim
     wget
@@ -21,8 +22,8 @@
     (inputs.pixie-sddm.packages.${pkgs.stdenv.hostPlatform.system}.pixie-sddm.override {
       # The theme coerces paths to strings: copy individual assets so unrelated
       # flake edits/formatting do not rebuild the theme or capture the whole repo.
-      background = builtins.path {path = ./wallpapers/winter-16.png;};
-      avatar = builtins.path {path = ./wallpapers/profile.jpeg;};
+      background = builtins.path { path = ./wallpapers/winter-16.png; };
+      avatar = builtins.path { path = ./wallpapers/profile.jpeg; };
     })
     freshfetch
     brightnessctl

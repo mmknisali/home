@@ -5,7 +5,8 @@
   pkgs,
   username,
   ...
-}: {
+}:
+{
   home.username = username;
   home.homeDirectory = "/home/${username}";
   # Home Manager release this config was first used with. Independent from the
@@ -37,7 +38,7 @@
   services.hyprpaper = {
     enable = true;
     settings = {
-      preload = ["${config.home.homeDirectory}/Pictures/wallpapers/winter-16.png"];
+      preload = [ "${config.home.homeDirectory}/Pictures/wallpapers/winter-16.png" ];
       wallpaper = [
         {
           monitor = "eDP-1";
@@ -78,9 +79,14 @@
 
   # Discover same-user instances even when NixOS activates Home Manager from
   # systemd without a compositor environment. Never reload during a dry run.
-  home.activation.reloadHyprland = lib.hm.dag.entryAfter ["linkGeneration"] ''
+  home.activation.reloadHyprland = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
     if [[ -z "''${DRY_RUN_CMD:-}" ]]; then
-      PATH=${lib.makeBinPath [pkgs.hyprland pkgs.python3]}:$PATH \
+      PATH=${
+        lib.makeBinPath [
+          pkgs.hyprland
+          pkgs.python3
+        ]
+      }:$PATH \
         ${pkgs.python3}/bin/python3 ${./scripts/reload-hyprland.py}
     fi
   '';
@@ -116,6 +122,10 @@
     };
   };
 
-  imports = [inputs.lazyvim.homeManagerModules.default ./modules/home/waybar.nix ../../modules/home/shell.nix];
+  imports = [
+    inputs.lazyvim.homeManagerModules.default
+    ./modules/home/waybar.nix
+    ../../home/shell.nix
+  ];
   programs.lazyvim.enable = true;
 }

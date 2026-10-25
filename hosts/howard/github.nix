@@ -1,5 +1,9 @@
 # modules/github-runner.nix
-{ config, pkgs, lib, inputs, ... }:
+{
+  pkgs,
+  inputs,
+  ...
+}:
 {
   services.github-runners.howard-runner = {
     enable = true;
@@ -8,9 +12,20 @@
     tokenFile = "/etc/github-runner/token";
     ephemeral = false;
     extraLabels = [ "howard" ];
-    extraPackages = with pkgs; [
-      nodejs_22 sqlite cloudflared gh git curl psmisc procps openssh
-    ] ++ [ inputs.devenv.packages.x86_64-linux.default ];
+    extraPackages =
+      with pkgs;
+      [
+        nodejs_22
+        sqlite
+        cloudflared
+        gh
+        git
+        curl
+        psmisc
+        procps
+        openssh
+      ]
+      ++ [ inputs.devenv.packages.x86_64-linux.default ];
     user = "ali";
 
     # The runner needs to read/write the deploy trees at

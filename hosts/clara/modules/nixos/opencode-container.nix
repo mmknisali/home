@@ -1,4 +1,4 @@
-{username, ...}: {
+{ username, ... }: {
   # Sandbox for unattended OpenCode runs. The container only sees
   # /home/${username}/sandbox (mounted at /work), not the rest of the home
   # directory, dotfiles or keys. No privateNetwork: it shares the host network,
@@ -9,7 +9,7 @@
       hostPath = "/home/${username}/sandbox";
       isReadOnly = false;
     };
-    config = {pkgs, ...}: {
+    config = { pkgs, ... }: {
       environment.systemPackages = with pkgs; [
         opencode
         git

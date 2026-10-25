@@ -2,7 +2,8 @@
   config,
   lib,
   ...
-}: let
+}:
+let
   cfg = config.howard.dpiBypass;
   # mangle POSTROUTING runs before nat POSTROUTING (including ts-postrouting).
   # Both local and forwarded packets have a routed WAN egress here, pre-SNAT.
@@ -18,12 +19,11 @@
     "FORWARD -i tailscale0 -o enp2s0 -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu"
     "FORWARD -i enp2s0 -o tailscale0 -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu"
   ];
-  cleanMss =
-    lib.concatMapStringsSep "\n" (rule: ''
-      while ip46tables -t mangle -D ${rule} 2>/dev/null; do :; done
-    '')
-    mssRules;
-in {
+  cleanMss = lib.concatMapStringsSep "\n" (rule: ''
+    while ip46tables -t mangle -D ${rule} 2>/dev/null; do :; done
+  '') mssRules;
+in
+{
   options.howard.dpiBypass.enable = lib.mkEnableOption "WAN DPI bypass (opt in only after live tunnel/TTL validation)";
 
   config = {
@@ -31,10 +31,10 @@ in {
       useRoutingFeatures = "server";
       openFirewall = true;
       # Unlike extraUpFlags, this is applied to an already authenticated node.
-      extraSetFlags = ["--advertise-exit-node"];
+      extraSetFlags = [ "--advertise-exit-node" ];
     };
     networking.firewall = {
-      trustedInterfaces = ["tailscale0"];
+      trustedInterfaces = [ "tailscale0" ];
       checkReversePath = "loose";
     };
 
