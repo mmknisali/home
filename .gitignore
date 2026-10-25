@@ -28,6 +28,7 @@ __pycache__/
 
 # Tooling artifacts
 /repomix-output.xml
+/verification/
 
 # OS files
 .DS_Store

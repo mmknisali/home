@@ -18,9 +18,12 @@ in
       _module.args.pkgs = lib.mkForce shellPkgs;
       home.username = "ali";
       home.homeDirectory = "/home/ali";
+      # Match Clara's first Home Manager release, not the NixOS state version.
       home.stateVersion = "25.05";
     };
   };
-  users.users.ali.shell = shellPkgs.zsh;
-  environment.shells = [ shellPkgs.zsh ];
+  # zsh's package.shellPath points at /run/current-system/sw (Howard's version).
+  # Use an explicit path for both passwd and /etc/shells to select Clara's zsh.
+  users.users.ali.shell = "${shellPkgs.zsh}/bin/zsh";
+  environment.shells = [ "${shellPkgs.zsh}/bin/zsh" ];
 }

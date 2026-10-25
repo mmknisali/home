@@ -63,6 +63,11 @@
       bashFiles = "${./hosts/clara/config/hypr}/scripts/*.sh ${./hosts/clara/config/hypr}/UserScripts/*.sh ${./hosts/clara/config/hyprlock}/scripts/*.sh";
       zshFiles = "${./hosts/clara/scripts}/cliphist.sh ${./hosts/clara/scripts}/zen-*";
       waybarFiles = "${./hosts/clara/config/waybar}/config ${./hosts/clara/config/waybar}/Modules* ${./hosts/clara/config/waybar}/UserModules ${./hosts/clara/config/waybar}/configs/*";
+      howard = inputs.self.nixosConfigurations.howard.config;
+      # Extract only the generated script, never execute firewall/activation code.
+      firewallStart = lib.removePrefix "@" (
+        builtins.head (lib.splitString " " howard.systemd.services.firewall.serviceConfig.ExecStart)
+      );
     in
     {
       nixosConfigurations.clara = nixpkgs.lib.nixosSystem {
@@ -101,6 +106,31 @@
       formatter.${system} = pkgs.nixfmt-rfc-style;
 
       checks.${system} = {
+        howard-generated =
+          assert howard.users.users.ali.shell == "${pkgs.zsh}/bin/zsh";
+          assert builtins.elem howard.users.users.ali.shell (
+            lib.splitString "\n" howard.environment.etc.shells.text
+          );
+          assert !(builtins.elem "tailscale0" howard.networking.firewall.trustedInterfaces);
+          assert howard.home-manager.users.ali.home.stateVersion == "25.05";
+          pkgs.runCommand "check-howard-generated" { } ''
+            ${pkgs.zsh}/bin/zsh -n ${howard.environment.etc.zshenv.source}
+            ${pkgs.zsh}/bin/zsh -n ${howard.environment.etc.zshrc.source}
+            ${pkgs.zsh}/bin/zsh -n ${howard.home-manager.users.ali.home-files}/.zshenv
+            ${pkgs.zsh}/bin/zsh -n ${howard.home-manager.users.ali.home-files}/.config/zsh/.zshenv
+            ${pkgs.zsh}/bin/zsh -n ${howard.home-manager.users.ali.home-files}/.config/zsh/.zshrc
+            for file in ${./hosts/howard/config/zsh}/.zshenv ${./hosts/howard/config/zsh}/.zshrc \
+              ${./hosts/howard/config/zsh}/*.zsh ${./hosts/howard/config/zsh}/conf.d/*.zsh \
+              ${./hosts/howard/config/zsh}/conf.d/hyde/*.zsh ${./hosts/howard/config/zsh}/functions/*.zsh \
+              ${./hosts/howard/config/zsh}/completions/*.zsh; do
+              ${pkgs.zsh}/bin/zsh -n "$file"
+            done
+            ${pkgs.bash}/bin/bash -n ${firewallStart}
+            # Building the unit validates rendering without starting nfqws.
+            test -f ${howard.systemd.units."zapret.service".unit}/zapret.service
+            touch "$out"
+          '';
+
         formatting = pkgs.runCommand "check-nix-formatting" { } ''
           ${pkgs.nixfmt-rfc-style}/bin/nixfmt --check ${nixArgs}
           touch "$out"

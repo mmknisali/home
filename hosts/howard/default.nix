@@ -241,7 +241,6 @@
       };
     };
   };
-  #Zapret DPI bypass
 
   # Systemd tmpfiles
   systemd.tmpfiles.rules = [

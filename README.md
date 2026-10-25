@@ -51,31 +51,41 @@ do not delete existing shell files blindly. Clara retains its `.backup` policy.
 ## Howard Routing
 
 Exit-node advertising uses `tailscale set --advertise-exit-node`, not auth-key-only
-`extraUpFlags`. IPv4/IPv6 forwarding, loose reverse-path checking, trusted
-`tailscale0` and UDP 41641 are configured. Approve **Use as exit node** for Howard
+`extraUpFlags`. IPv4/IPv6 forwarding, loose reverse-path checking and UDP 41641
+are configured, without opening every server port to the tailnet. Approve **Use as exit node** for Howard
 in the Tailscale admin console, then select Howard on a client. IPv6 Internet
 reachability still depends on the WAN/router; the static configuration is IPv4.
+WAN router advertisements remain enabled despite IPv6 forwarding. Conntrack is
+loaded before sysctl setup so first-packet accounting is enabled for new flows.
 
-`howard.dpiBypass.enable` defaults to `false`. This intentionally disables the old
-unrestricted server zapret hook: arbitrary Playit HTTPS endpoints cannot be proven
-safe offline, and `fake`/TTL 3 is network-dependent, not universally effective.
-The exit node works without the optional bypass. Opt in only with console access
-and live tunnel tests by setting this option in `hosts/howard/exit-node.nix`'s
-`config` (or another host module):
+`howard.dpiBypass.enable` defaults to `true`, preserving the existing enabled
+bypass with narrower rules and tunnel exemptions. `fake`/TTL 3 is
+network-dependent, not universally effective. If live tests fail, the exit node
+also works with the bypass disabled. Set this in another host module or in
+`hosts/howard/exit-node.nix`'s `config`:
 
 ```nix
-howard.dpiBypass.enable = true;
+howard.dpiBypass.enable = false;
 ```
 
-Opt-in iptables/ip6tables rules queue the first six original-direction TCP packets
+The iptables/ip6tables rules queue the first six original-direction TCP packets
 to WAN `enp2s0` ports 80/443 in mangle POSTROUTING, covering local and forwarded
 exit-client traffic. This is **before** nat POSTROUTING/exit-node masquerade;
 conntrack original-direction accounting is retained through NAT. Fake-packet
 mark `0x40000000` and tailscaled bypass mark `0x80000/0xff0000` return immediately.
 Inbound replies, SSH port 22, all UDP (including WireGuard 41641 and Playit UDP),
 and cloudflared's HTTP/2 TCP or QUIC UDP 7844 are outside the queued traffic.
-Arbitrary Playit TCP 80/443 is not guaranteed exempt when opted in. Queue bypass
-fails open if no listener is present, but cannot guarantee safety if nfqws hangs.
+Cloudflared also has an owner exemption for `ali`, which intentionally exempts
+all other Ali-owned local sockets from DPI processing. Playit uses `DynamicUser`;
+systemd's entire dynamic UID range 61184-65519 is owner-exempt, including arbitrary
+Playit HTTPS traffic. This also exempts other dynamically allocated services.
+Forwarded packets have no local socket owner, so neither exemption skips clients.
+No runtime cgroup lookup is needed before services start. If an unmanaged static
+`playit` account exists outside that range, add its UID exemption before applying;
+declaratively adding one is blocked by an assertion. This is a live-account audit
+requirement, not an excuse to change existing users. Queue bypass fails open if no
+listener is present, but cannot guarantee safety if nfqws hangs. Exact legacy
+unrestricted rules are removed on start/reload; unrelated firewall chains remain.
 
 Only forwarded TCP SYNs crossing `tailscale0` and `enp2s0` get PMTU MSS clamping
 in mangle FORWARD, both directions. This respects the tunnel's 1280 MTU without
@@ -92,7 +102,7 @@ rules and identical `--dpi-desync=fake --dpi-desync-ttl=3` parameters.
 - Confirm the shared prompt has no hostname and initializes once per shell.
 - Open fresh SSH connections over LAN and Tailscale after test/switch.
 - Run `tailscale status`; verify exit approval and client public IPv4/IPv6.
-- With bypass opted in, test a genuinely DPI-blocked site through an exit client.
+- Test a genuinely DPI-blocked site through an exit client with bypass enabled.
 - Verify Playit endpoints, both cloudflared tunnels and the GitHub runner.
 - Inspect `iptables -t mangle -S`, `ip6tables -t mangle -S`, and `iptables -t nat -S`;
   `nft list ruleset` shows the iptables-nft compatibility rules on this nixpkgs.
