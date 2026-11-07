@@ -1,8 +1,8 @@
 { username, ... }: {
-  # Sandbox for unattended OpenCode runs. The container only sees
-  # /home/${username}/sandbox (mounted at /work), not the rest of the home
-  # directory, dotfiles or keys. No privateNetwork: it shares the host network,
-  # because the models need internet access.
+  # Optional workspace container; op/opc still run on the host.
+  # /work is the additional writable bind, not the container's only host access:
+  # NixOS exposes the Nix store/daemon socket, and networking and UID space are
+  # shared. This is not a hardened sandbox for hostile or unattended code.
   containers.opencode = {
     autoStart = false;
     bindMounts."/work" = {
@@ -20,8 +20,8 @@
         php.packages.composer
         nodejs
       ];
-      # Same UID as the host user (first normal user, normally 1000; check
-      # with `id -u`) so files in the sandbox stay owned by you on the host.
+      # Must match `id -u ${username}` on the host; do not assume this on another
+      # installation. Run OpenCode explicitly as agent, not container root.
       users.users.agent = {
         isNormalUser = true;
         uid = 1000;

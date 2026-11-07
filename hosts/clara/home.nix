@@ -38,7 +38,6 @@
   services.hyprpaper = {
     enable = true;
     settings = {
-      preload = [ "${config.home.homeDirectory}/Pictures/wallpapers/winter-16.png" ];
       wallpaper = [
         {
           monitor = "eDP-1";

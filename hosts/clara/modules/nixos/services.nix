@@ -1,6 +1,13 @@
 { hostName, ... }: {
   networking.hostName = hostName;
   networking.networkmanager.enable = true;
+  # Router DNS redirects Discord to a block page; Zapret cannot repair DNS.
+  networking.networkmanager.dns = "none";
+  networking.nameservers = [
+    "127.0.0.1"
+    "::1"
+  ];
+  networking.resolvconf.useLocalResolver = true;
 
   virtualisation.docker.enable = true;
   services.printing.enable = true;
@@ -15,9 +22,8 @@
   services.upower.enable = true;
   services.fstrim.enable = true;
 
-  # DNSCrypt is configured but intentionally disabled.
   services.dnscrypt-proxy = {
-    enable = false;
+    enable = true;
     settings = {
       ipv6_servers = false;
       require_dnssec = false;
@@ -41,5 +47,5 @@
   };
 
   services.openssh.enable = false;
-  imports = [ ../../../../modules/shared/dpi-bypass.nix ];
+  imports = [ ./dpi-bypass.nix ];
 }

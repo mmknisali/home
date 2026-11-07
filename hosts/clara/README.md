@@ -136,21 +136,105 @@ sudo nixos-rebuild switch --flake "path:.#clara"
 ```
 
 `UpdateFlake.sh` and `Distro_update.sh` use `DOTS_DIR`, defaulting to
-`~/.dotfiles`. The scheduled lock-update workflow checks updates before
-opening a PR; repository settings must permit Actions to create PRs. It does
-not auto-merge them.
+`~/.dotfiles`. Both report failures rather than claiming a failed operation
+succeeded. The manually triggered lock-update workflow builds the checks and
+both systems before opening a PR; repository settings must permit Actions to
+create PRs. It does not auto-merge them.
+
+### OpenCode Container
+
+`op` and `opc` run the pinned OpenCode package on the host, not in a container.
+The optional `opencode` container mounts `~/sandbox` at `/work`. It does not
+mount the rest of your home, but it shares host networking and UID space and
+exposes the host Nix store and daemon socket. It is not a hardened boundary for
+untrusted or unattended agents.
+
+Before using it, verify that `id -u ali` matches the configured guest `agent`
+UID (`1000`). A mismatch requires an explicit identity/ownership decision; do
+not blindly change ownership or assume that changing a declared UID migrates
+an existing account. Start and enter it explicitly, dropping to `agent`:
+
+```sh
+sudo nixos-container start opencode
+sudo nixos-container run opencode -- runuser -u agent -- bash -lc 'cd /work && exec opencode'
+```
+
+Guest credentials and sessions are separate from the host. Do not mount your
+whole home or SSH agent to make authentication work. Stop the container with
+`sudo nixos-container stop opencode` when it is no longer needed.
+
+## DNS And DPI
+
+Clara uses the local DNSCrypt proxy on `127.0.0.1` and `::1`. NetworkManager
+does not install DHCP-provided DNS servers, and resolvconf prefers the local
+resolver even when old interface records remain. DNSCrypt selects encrypted,
+non-filtering upstream resolvers from its signed public list. If the proxy
+cannot reach an upstream, DNS fails rather than falling back to router DNS.
+Captive portals and private LAN names may need separate handling on other
+networks.
+
+The initial Discord failure was DNS redirection: router DNS returned a block
+page address with a `localhost.localdomain` certificate. The same requests
+returned HTTP 200 with certificate verification when supplied addresses from
+encrypted DNS. Never disable TLS verification or hard-code those CDN addresses
+as a permanent fix.
+
+Clara's DPI module is `modules/nixos/dpi-bypass.nix`, not the shared Howard
+profile. HTTPS/TCP 443 uses `fake,multidisorder` with `md5sig` fooling and split
+positions `1,midsld`. After encrypted DNS was activated, plain TCP splitting
+still produced TLS resets; this replacement passed six certificate-verified
+Discord API requests over TLS 1.2 and TLS 1.3 across five returned IPv4 addresses
+in a targeted privileged probe. That is measured evidence for this ISP route,
+not a universal bypass guarantee.
+
+HTTP/TCP 80 retains its separate `multisplit` baseline, and UDP 443 retains a
+separate QUIC-only fake baseline. Neither was established by the HTTPS probe.
+All three profiles carry the same Discord domain list, including subdomains.
+Add other blocked domains through `clara.dpiBypass.domains` rather than applying
+fakes to every website.
+
+The owned `clara-dpi` chain handles local OUTPUT traffic only, not forwarded
+Docker or exit-node traffic. It exempts generated packets, LAN addresses and
+common VPN interfaces, and queues only the first 12 original-direction packets
+of matching connections. Start/reload/stop remove duplicate owned hooks and the
+exact old queue-200 POSTROUTING rules without flushing unrelated firewall rules.
+Set `services.zapret.enable = false` to disable processing and remove its hooks.
+
+The profiles do not repair DNS, IP-level blocking or arbitrary Discord voice
+UDP. A successful website test is not a voice or video-call test. The hourly
+nfqws restart remains intentional in the pinned NixOS module.
+
+After activation, verify system resolution and HTTPS without `--resolve`:
+
+```sh
+systemctl status dnscrypt-proxy.service zapret.service
+getent ahostsv4 discord.com
+curl --http1.1 --connect-timeout 8 --max-time 20 https://discord.com/api/v10/gateway
+sudo iptables -t mangle -nvL clara-dpi
+sudo ip6tables -t mangle -nvL clara-dpi
+```
+
+Use fresh connections when comparing strategies; restarting nfqws does not
+reset packet counts on existing connections. Live strategy selection with
+`blockcheck` requires root and temporarily manages interception rules; do not
+run it concurrently with the deployed Zapret service. Build and configuration
+checks cannot substitute for that ISP-specific test.
 
 ## Checks
 
-CI runs `nix flake check "path:."`, which **builds every check**. By contrast,
-`--no-build` only evaluates derivations and is not a validation run.
+CI runs `nix flake check`, which **builds every check**, then builds both full
+NixOS configurations. By contrast, `--no-build` only evaluates check derivations
+and `nix build --dry-run` only plans builds; neither completes those builds.
 
 | Check | Scope |
 | --- | --- |
-| `formatting` | Alejandra on host, home, flake, package list, and modules |
+| `formatting` | Locked nixfmt RFC style on all tracked Nix modules |
+| `clara-dpi` | Pinned nfqws profile validation and mocked firewall start/reload/stop, disable, legacy cleanup and IPv4-only cases |
+| `clara-dns` | Local-only DNS wiring, generated resolver settings and encrypted/non-filtering DNSCrypt configuration |
+| `clara-generated` | Username, pinned OpenCode aliases, Hyprpaper migration guard, generated Zsh syntax and deployed update-script permissions |
 | `statix` | Nix lint; repeated dotted module keys intentionally allowed |
 | `deadnix` | Unused Nix bindings |
-| `shell-syntax` | Each Bash/Zsh script separately, Python compilation and mocked helper tests |
+| `shell-syntax` | Bash/Zsh syntax, Python compilation, mocked IPC/update tests and Waybar command-target permissions |
 | `shellcheck` | All Bash desktop scripts; Zsh scripts use Zsh syntax validation |
 | `lua-syntax` | Lua 5.5 parser on Hyprland modules |
 | `luacheck` | Static Lua analysis with Hyprland's injected `hl` global |
@@ -161,7 +245,7 @@ Validate the running session after activation:
 
 ```bash
 hyprctl configerrors
-systemctl --user status graphical-session.target polkit-gnome.service hypridle.service
+systemctl --user status graphical-session.target polkit-gnome.service hypridle.service hyprpaper.service
 ```
 
 Docker remains rootful and requires `sudo` for this user. Membership in the
