@@ -9,6 +9,7 @@
     ./hardware-configuration.nix
     ./config/starship/starship.nix
     ./config/zsh/zsh.nix
+    ./desktop.nix
     ./github.nix
     ../../modules/shared/dpi-bypass.nix
   ];
