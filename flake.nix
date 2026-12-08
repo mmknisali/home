@@ -155,7 +155,7 @@
           done
           export PYTHONPYCACHEPREFIX="$TMPDIR/pycache"
           ${pkgs.python3}/bin/python3 -m py_compile ${./hosts/clara/config/hypr}/UserScripts/*.py ${./hosts/clara/config/hypr}/scripts/*.py ${./hosts/clara/scripts}/*.py
-          DOTS_SCRIPT_ROOT=${./hosts/clara/scripts} DOTS_HYPR_ROOT=${./hosts/clara/config/hypr} DOTS_WAYBAR_ROOT=${./hosts/clara/config/waybar} \
+          PATH="${pkgs.jq}/bin:$PATH" DOTS_SCRIPT_ROOT=${./hosts/clara/scripts} DOTS_HYPR_ROOT=${./hosts/clara/config/hypr} DOTS_WAYBAR_ROOT=${./hosts/clara/config/waybar} \
             ${pkgs.python3}/bin/python3 ${./hosts/clara/tests/test-scripts.py}
           touch "$out"
         '';
